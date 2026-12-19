@@ -1,11 +1,9 @@
-
 import type { Metadata } from "next";
 import "./styles.css";
 
 export const metadata: Metadata = {
-  title: "PhotoKhoj | Event Photo Gallery",
-  description:
-    "Discover, organize and manage event photographs with PhotoKhoj.",
+  title: "Photokhoj - Find Your Memories",
+  description: "Find your event photos easily with Photokhoj.",
 };
 
 export default function RootLayout({
@@ -14,7 +12,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="hi">
       <body>{children}</body>
     </html>
   );
