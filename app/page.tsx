@@ -1,289 +1,299 @@
-
 "use client";
 
-import { useEffect, useState } from "react";
-import { getSupabase } from "@/lib/supabase";
+import { useState } from "react";
 
-type EventRow = {
-  id: string;
+type Photo = {
+  id: number;
   name: string;
-  event_date: string | null;
-  visibility: "public" | "private";
-  is_published: boolean;
-  ai_enabled: boolean;
-  allow_download: boolean;
+  url: string;
+  event: string;
 };
 
 export default function Home() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [user, setUser] = useState<string | null>(null);
-  const [events, setEvents] = useState<EventRow[]>([]);
-  const [name, setName] = useState("");
-  const [message, setMessage] = useState("Sign in with your admin account.");
-  const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState("");
+  const [eventName, setEventName] = useState("");
+  const [events, setEvents] = useState([
+    "Wedding",
+    "Birthday",
+    "College Function",
+    "Family Event",
+  ]);
+  const [selectedEvent, setSelectedEvent] = useState("Wedding");
+  const [photos, setPhotos] = useState<Photo[]>([]);
 
-  const supabase = getSupabase();
+  function uploadPhotos(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
 
-  async function refresh() {
-    const { data: { user } } = await supabase.auth.getUser();
-    setUser(user?.email ?? null);
+    const newPhotos = files
+      .filter((file) => file.type.startsWith("image/"))
+      .map((file) => ({
+        id: Math.random(),
+        name: file.name,
+        url: URL.createObjectURL(file),
+        event: selectedEvent,
+      }));
 
-    if (!user) {
-      setEvents([]);
-      return;
-    }
-
-    const { data, error } = await supabase
-      .from("events")
-      .select("id,name,event_date,visibility,is_published,ai_enabled,allow_download")
-      .order("created_at", { ascending: false });
-
-    if (error) setMessage(error.message);
-    else setEvents((data ?? []) as EventRow[]);
+    setPhotos((old) => [...old, ...newPhotos]);
+    e.target.value = "";
   }
 
-  useEffect(() => {
-    refresh();
+  function addEvent() {
+    const name = eventName.trim();
+    if (!name || events.includes(name)) return;
 
-    const { data: { subscription } } =
-      supabase.auth.onAuthStateChange(() => {
-        refresh();
-      });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
-  async function signIn(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    setMessage(error ? error.message : "Signed in.");
-    await refresh();
-    setBusy(false);
+    setEvents((old) => [...old, name]);
+    setSelectedEvent(name);
+    setEventName("");
   }
 
-  async function signOut() {
-    await supabase.auth.signOut();
-    await refresh();
-    setMessage("Signed out.");
-  }
+  const filteredEvents = events.filter((event) =>
+    event.toLowerCase().includes(search.toLowerCase())
+  );
 
-  async function createEvent(e: React.FormEvent) {
-    e.preventDefault();
+  const visiblePhotos = photos.filter(
+    (photo) => photo.event === selectedEvent
+  );
 
-    if (!name.trim()) return;
+  const card: React.CSSProperties = {
+    background: "#151922",
+    border: "1px solid #292f3c",
+    borderRadius: 16,
+    padding: 20,
+  };
 
-    setBusy(true);
-
-    const { data: { user } } = await supabase.auth.getUser();
-
-    if (!user) {
-      setMessage("Please sign in first.");
-      setBusy(false);
-      return;
-    }
-
-    const { error } = await supabase.from("events").insert({
-      owner_id: user.id,
-      name: name.trim()
-    });
-
-    setMessage(error ? error.message : "Event created.");
-    setName("");
-    await refresh();
-    setBusy(false);
-  }
-
-  async function updateEvent(id: string, patch: Partial<EventRow>) {
-    const { error } = await supabase
-      .from("events")
-      .update(patch)
-      .eq("id", id);
-
-    setMessage(error ? error.message : "Event updated.");
-    await refresh();
-  }
-
-  async function deleteEvent(id: string) {
-    if (!confirm("Delete this event?")) return;
-
-    const { error } = await supabase
-      .from("events")
-      .delete()
-      .eq("id", id);
-
-    setMessage(error ? error.message : "Event deleted.");
-    await refresh();
-  }
+  const button: React.CSSProperties = {
+    background: "#d9ff70",
+    color: "#111",
+    border: "none",
+    borderRadius: 10,
+    padding: "13px 20px",
+    fontWeight: 700,
+    cursor: "pointer",
+  };
 
   return (
-    <main className="shell">
-      <header className="top">
-        <div className="brand">
-          <span className="mark">P</span>
-          <span>PhotoKhoj</span>
-        </div>
-        <span className="tag">EVENT PHOTO PLATFORM</span>
-      </header>
+    <main style={{
+      minHeight: "100vh",
+      background: "#090a0d",
+      color: "#f4f5f7",
+      fontFamily: "Arial, sans-serif",
+    }}>
+      <div style={{
+        maxWidth: 1100,
+        margin: "auto",
+        padding: "22px 18px",
+      }}>
 
-      <section className="hero">
-        <p className="eyebrow">YOUR EVENTS, ONE PLACE</p>
-        <h1>Find every moment.</h1>
-        <p className="sub">
-          Create event galleries and manage access
-          from one simple dashboard.
-        </p>
-      </section>
+        <header style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          borderBottom: "1px solid #292f3c",
+          paddingBottom: 20,
+        }}>
+          <h2 style={{ margin: 0, fontSize: 25 }}>
+            <span style={{ color: "#d9ff70" }}>Photo</span>Khoj.
+          </h2>
+          <span style={{ color: "#a3a8b3", fontSize: 13 }}>
+            YOUR MEMORIES, ONE PLACE
+          </span>
+        </header>
 
-      <section className="panel">
-        {!user ? (
-          <>
-            <div className="panelHead">
-              <div>
-                <p className="eyebrow">ADMIN ACCESS</p>
-                <h2>Sign in</h2>
-              </div>
-              <span className="lock">PRIVATE</span>
-            </div>
+        <section style={{
+          padding: "65px 5px 45px",
+          textAlign: "center",
+        }}>
+          <p style={{
+            color: "#d9ff70",
+            letterSpacing: 3,
+            fontSize: 12,
+            fontWeight: 700,
+          }}>
+            DISCOVER YOUR MEMORIES
+          </p>
 
-            <form onSubmit={signIn} className="form">
-              <label>
-                Email
-                <input
-                  type="email"
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  required
-                />
-              </label>
+          <h1 style={{
+            fontSize: "clamp(34px, 7vw, 58px)",
+            lineHeight: 1.1,
+            margin: "15px 0",
+          }}>
+            Every Moment.<br />
+            <span style={{ color: "#d9ff70" }}>
+              Every Memory.
+            </span>
+          </h1>
 
-              <label>
-                Password
-                <input
-                  type="password"
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  required
-                />
-              </label>
+          <p style={{
+            color: "#9ca3af",
+            maxWidth: 520,
+            margin: "15px auto 25px",
+            lineHeight: 1.7,
+          }}>
+            Find your event photos easily. Explore your
+            memories and discover your favourite moments.
+          </p>
 
-              <button disabled={busy}>
-                {busy ? "Please wait..." : "Sign in"}
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search your event..."
+            style={{
+              width: "min(100%, 440px)",
+              padding: 17,
+              borderRadius: 12,
+              border: "1px solid #343b49",
+              background: "#151922",
+              color: "white",
+              fontSize: 15,
+              outline: "none",
+            }}
+          />
+        </section>
+
+        <section style={card}>
+          <h2 style={{ marginTop: 0 }}>Explore Events</h2>
+
+          <div style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 10,
+          }}>
+            {filteredEvents.map((event) => (
+              <button
+                key={event}
+                onClick={() => setSelectedEvent(event)}
+                style={{
+                  padding: "12px 17px",
+                  borderRadius: 10,
+                  border: "1px solid #343b49",
+                  background: selectedEvent === event
+                    ? "#d9ff70" : "#202531",
+                  color: selectedEvent === event
+                    ? "#111" : "white",
+                  cursor: "pointer",
+                }}
+              >
+                {event}
               </button>
-            </form>
-          </>
-        ) : (
-          <>
-            <div className="panelHead">
-              <div>
-                <p className="eyebrow">SIGNED IN AS</p>
-                <h2>{user}</h2>
+            ))}
+          </div>
+
+          {filteredEvents.length === 0 && (
+            <p style={{ color: "#9ca3af" }}>
+              No events found.
+            </p>
+          )}
+        </section>
+
+        <section style={{ ...card, marginTop: 20 }}>
+          <h2 style={{ marginTop: 0 }}>Create New Event</h2>
+
+          <div style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 10,
+          }}>
+            <input
+              value={eventName}
+              onChange={(e) => setEventName(e.target.value)}
+              placeholder="Enter event name"
+              style={{
+                flex: 1,
+                minWidth: 180,
+                padding: 13,
+                borderRadius: 9,
+                background: "#090a0d",
+                border: "1px solid #343b49",
+                color: "white",
+              }}
+            />
+            <button style={button} onClick={addEvent}>
+              + Create Event
+            </button>
+          </div>
+        </section>
+
+        <section style={{ ...card, marginTop: 20 }}>
+          <h2 style={{ marginTop: 0 }}>Upload Event Photos</h2>
+
+          <p style={{ color: "#9ca3af" }}>
+            Selected Event: {selectedEvent}
+          </p>
+
+          <label style={{
+            display: "block",
+            padding: 30,
+            textAlign: "center",
+            border: "2px dashed #424b5a",
+            borderRadius: 13,
+            cursor: "pointer",
+          }}>
+            <div style={{ fontSize: 35 }}>📸</div>
+            <h3>Select Photos</h3>
+            <p style={{ color: "#9ca3af", fontSize: 13 }}>
+              Choose images from your device
+            </p>
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={uploadPhotos}
+              style={{ maxWidth: "100%" }}
+            />
+          </label>
+        </section>
+
+        <section style={{ marginTop: 30 }}>
+          <h2>{selectedEvent} Gallery</h2>
+          <p style={{ color: "#9ca3af" }}>
+            {visiblePhotos.length} photos uploaded in this session
+          </p>
+
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(145px, 1fr))",
+            gap: 12,
+          }}>
+            {visiblePhotos.map((photo) => (
+              <div key={photo.id}>
+                <img
+                  src={photo.url}
+                  alt={photo.name}
+                  style={{
+                    width: "100%",
+                    height: 170,
+                    objectFit: "cover",
+                    borderRadius: 12,
+                  }}
+                />
               </div>
-              <button className="secondary" onClick={signOut}>
-                Sign out
-              </button>
+            ))}
+          </div>
+
+          {visiblePhotos.length === 0 && (
+            <div style={{
+              ...card,
+              textAlign: "center",
+              color: "#9ca3af",
+              padding: 40,
+            }}>
+              No photos uploaded yet.
             </div>
+          )}
+        </section>
 
-            <form onSubmit={createEvent} className="create">
-              <input
-                placeholder="New event name"
-                value={name}
-                onChange={e => setName(e.target.value)}
-                required
-              />
-              <button disabled={busy}>Create event</button>
-            </form>
+        <footer style={{
+          borderTop: "1px solid #292f3c",
+          marginTop: 60,
+          padding: "25px 0",
+          textAlign: "center",
+          color: "#747c89",
+          fontSize: 13,
+        }}>
+          © 2026 Photokhoj. All Rights Reserved.
+        </footer>
 
-            <div className="eventList">
-              {events.map(ev => (
-                <article className="event" key={ev.id}>
-                  <div className="eventTitle">
-                    <div>
-                      <h3>{ev.name}</h3>
-                      <small>
-                        {ev.event_date ?? "Date not set"} · {ev.visibility}
-                      </small>
-                    </div>
-
-                    <button
-                      className="danger"
-                      onClick={() => deleteEvent(ev.id)}
-                    >
-                      Delete
-                    </button>
-                  </div>
-
-                  <div className="toggles">
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={ev.is_published}
-                        onChange={e =>
-                          updateEvent(ev.id, {
-                            is_published: e.target.checked
-                          })
-                        }
-                      />
-                      Published
-                    </label>
-
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={ev.ai_enabled}
-                        onChange={e =>
-                          updateEvent(ev.id, {
-                            ai_enabled: e.target.checked
-                          })
-                        }
-                      />
-                      AI search enabled
-                    </label>
-
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={ev.allow_download}
-                        onChange={e =>
-                          updateEvent(ev.id, {
-                            allow_download: e.target.checked
-                          })
-                        }
-                      />
-                      Downloads allowed
-                    </label>
-
-                    <select
-                      value={ev.visibility}
-                      onChange={e =>
-                        updateEvent(ev.id, {
-                          visibility: e.target.value as
-                            "private" | "public"
-                        })
-                      }
-                    >
-                      <option value="private">Private</option>
-                      <option value="public">Public</option>
-                    </select>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </>
-        )}
-
-        <p className="notice">{message}</p>
-      </section>
-
-      <footer>
-        PhotoKhoj · Event photo management dashboard.
-      </footer>
+      </div>
     </main>
   );
 }
